@@ -1,0 +1,112 @@
+# Dokimi
+
+**Say what would count as a win before the test starts. Then prove you did not move the bar.**
+
+Dokimi is a public record for experiments such as A/B tests, built on [Gno.land](https://gno.land). You lock a plan
+on-chain before the test begins. Results are added later and judged only against that plan.
+
+> **Status (28 Nov 2026):** the code is written and its tests pass locally. It is **not deployed yet**. The live
+> link on the Onyx testnet will be added here once it is.
+
+Built for the Gnome Tavern Hackathon.
+
+## The problem
+
+After a test ends, it is easy to change the story. The target gets lowered to match the result, the test is stopped
+the moment the numbers look good, or a different metric is picked because it happened to move. Nobody can check,
+because the original plan lived in someone's head or in a document that can be edited.
+
+Researchers solve this with pre-registration: write the plan down somewhere public before collecting data. Dokimi
+does the same for product and growth experiments, with a blockchain as the place that cannot be edited.
+
+## How it works
+
+1. **Lock.** You record the hypothesis, the one metric that decides it, the size of change that counts as a win and
+   how many people each version must reach. The plan is stored with the block it was written in and a SHA-256
+   fingerprint of its text. After that it cannot be changed by anyone, including you.
+2. **Report.** While the test runs you add running totals for both versions. Every report is kept, and no total can
+   go down.
+3. **Close.** The last report is judged against the locked plan. The verdict is one of:
+   - **met**: the change reached the target in the expected direction
+   - **missed**: the sample was large enough and the target was not reached
+   - **inconclusive**: the numbers cannot answer the question
+
+A test that stops before its planned sample is always **inconclusive**, however good its numbers look. The sample
+check runs first on purpose.
+
+## What is in this repo
+
+| Path | On-chain path | What it is |
+|---|---|---|
+| `p/dokimi` | `gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi` | Pure package with the rules: plan checks, the fingerprint and the verdict maths. No state, no coins. |
+| `r/dokimi` | `gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi` | The registry realm: stores plans, reports, notes and verdicts, and renders the pages. |
+
+### The registry realm
+
+| Function | Who can call it | What it does |
+|---|---|---|
+| `Register(title, hypothesis, metric, control, variant, direction, target, minSample)` | anyone | Locks a plan and returns its number. The caller becomes the owner. |
+| `AddReport(id, controlExposures, controlConversions, variantExposures, variantConversions, source)` | owner | Adds running totals. Refused if any total goes down or the experiment is closed. |
+| `AddNote(id, text)` | owner | Adds a public remark, for example that a test ended early. Notes are never edited or removed. |
+| `Close(id)` | owner | Stores the verdict of the last report. Works once. |
+| `Status(id)`, `OwnerOf(id)`, `DigestOf(id)`, `LiftOf(id)`, `Count()` | anyone, read-only | Let people and other realms read the record. |
+| `Matches(id, ...plan fields)` | anyone, read-only | Says whether a plan you were shown is exactly the one that was locked. |
+
+`direction` is `increase` or `decrease`. `target` is a percentage such as `15` or `12.5`.
+
+The owner is whoever called `Register`. That can be a person's account or another realm, so a contract can put its
+own experiments on the record and other contracts can act on `Status(id)`.
+
+### The rules package
+
+Any realm can import the rules without using the registry:
+
+```go
+import dokimi "gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi"
+
+plan := dokimi.Plan{
+	Title:      "Short signup page vs current page",
+	Hypothesis: "A shorter signup page gets more visitors to finish signing up.",
+	Metric:     "signup_completed",
+	Control:    "Current page",
+	Variant:    "Short page",
+	Direction:  dokimi.Increase,
+	TargetBps:  1500, // 15%
+	MinSample:  3800,
+}
+
+verdict := dokimi.Judge(plan,
+	dokimi.Tally{Exposures: 4000, Conversions: 700},
+	dokimi.Tally{Exposures: 4000, Conversions: 784},
+)
+// verdict.Outcome == dokimi.Missed, verdict.LiftBps == 1200 (+12.00%)
+```
+
+All rates and lifts are whole numbers in basis points (1% = 100), so every node computes the same verdict. The lift
+is computed from the raw counts, not from rounded rates.
+
+## What Dokimi does not do
+
+- **It does not check that reported numbers are true.** The owner types them in. Dokimi proves the plan was fixed
+  first and that the totals were never lowered or rewritten. It cannot see your analytics.
+- **It does not run a statistical significance test.** The verdict compares the measured change with the target
+  and the sample size you promised. Choosing a sensible sample size is still your job.
+- **It handles two versions and one metric.** Tests with more arms or several metrics are out of scope for now.
+
+## Run the tests
+
+You need the [Gno tools](https://docs.gno.land/builders/install) v1.8.0 or later.
+
+```sh
+gno test ./p/dokimi
+gno test ./r/dokimi
+gno lint ./p/dokimi ./r/dokimi
+```
+
+There are 17 tests for the rules package and 21 for the realm. They cover the verdict maths at its limits, the
+owner-only checks, the rule that totals cannot go down, a realm acting as owner, and escaping of user text on the
+rendered pages.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
