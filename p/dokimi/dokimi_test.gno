@@ -235,6 +235,31 @@ func TestParsePercent(t *testing.T) {
 	}
 }
 
+func TestRateText(t *testing.T) {
+	uassert.Equal(t, "17.51%", Tally{Exposures: 1530, Conversions: 268}.RateText())
+	uassert.Equal(t, "100.00%", Tally{Exposures: 7, Conversions: 7}.RateText())
+	uassert.Equal(t, "1.00%", Tally{Exposures: 100, Conversions: 1}.RateText())
+	uassert.Equal(t, "0.9900%", Tally{Exposures: 10000, Conversions: 99}.RateText())
+	uassert.Equal(t, "0.0164%", Tally{Exposures: 200745, Conversions: 33}.RateText())
+	uassert.Equal(t, "0.0571%", Tally{Exposures: 201229, Conversions: 115}.RateText())
+	uassert.Equal(t, "0.0000%", Tally{Exposures: MaxCount, Conversions: 0}.RateText())
+	uassert.Equal(t, "0.00%", Tally{}.RateText())
+	uassert.Equal(t, "0.00%", Tally{Exposures: 5, Conversions: 6}.RateText(), "invalid tally")
+}
+
+// A rare-event trial: the lift comes from the raw counts, so it stays exact
+// even though both rates are far below one basis point of difference.
+func TestJudgeRareEvents(t *testing.T) {
+	p := samplePlan()
+	p.Direction = Decrease
+	p.TargetBps = 5000
+	p.MinSample = 100000
+	v := Judge(p, Tally{Exposures: 201229, Conversions: 115}, Tally{Exposures: 200745, Conversions: 33})
+	uassert.Equal(t, string(Met), string(v.Outcome))
+	// (33*201229 - 115*200745) * 10000 / (115*200745) = -7123.5
+	uassert.Equal(t, int64(-7123), v.LiftBps)
+}
+
 func TestCommas(t *testing.T) {
 	uassert.Equal(t, "0", Commas(0))
 	uassert.Equal(t, "999", Commas(999))

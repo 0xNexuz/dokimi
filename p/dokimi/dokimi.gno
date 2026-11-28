@@ -150,6 +150,24 @@ func (t Tally) RateBps() int64 {
 	return t.Conversions * BpsScale / t.Exposures
 }
 
+// RateText renders the rate as a percentage for people to read: two decimals
+// from 1% upwards and four below, so rare events stay visible. For example
+// 268 of 1,530 is "17.51%" and 33 of 200,745 is "0.0164%".
+func (t Tally) RateText() string {
+	if t.Exposures <= 0 || t.Conversions < 0 || t.Conversions > t.Exposures || t.Exposures > MaxCount {
+		return "0.00%"
+	}
+	ppm := t.Conversions * 1000000 / t.Exposures // parts per million
+	if ppm >= 10000 {
+		return FormatRate(ppm / 100)
+	}
+	frac := strconv.FormatInt(ppm, 10)
+	for len(frac) < 4 {
+		frac = "0" + frac
+	}
+	return "0." + frac + "%"
+}
+
 // Covers reports whether t has at least as many exposures and conversions as
 // earlier. A registry uses it to refuse a report that lowers a total.
 func (t Tally) Covers(earlier Tally) bool {

@@ -77,7 +77,7 @@ func renderHome() string {
 	b.WriteString("Fill this in before your test starts. After you submit, the plan cannot be changed, by you or by anyone else.\n\n")
 	b.WriteString("<gno-form exec=\"Register\">\n")
 	b.WriteString("<gno-input name=\"title\" type=\"text\" placeholder=\"Title\" description=\"A short name for the experiment\" required=\"true\" />\n")
-	b.WriteString("<gno-textarea name=\"hypothesis\" placeholder=\"Hypothesis\" description=\"What you expect to happen, in one or two plain sentences\" required=\"true\" />\n")
+	b.WriteString("<gno-input name=\"hypothesis\" type=\"text\" placeholder=\"Hypothesis\" description=\"What you expect to happen, in one or two plain sentences on a single line\" required=\"true\" />\n")
 	b.WriteString("<gno-input name=\"metric\" type=\"text\" placeholder=\"Metric\" description=\"The one event or number that decides it, for example signup_completed\" required=\"true\" />\n")
 	b.WriteString("<gno-input name=\"control\" type=\"text\" placeholder=\"Control name\" description=\"What you have today\" required=\"true\" />\n")
 	b.WriteString("<gno-input name=\"variant\" type=\"text\" placeholder=\"Variant name\" description=\"The new version you are testing\" required=\"true\" />\n")
@@ -134,7 +134,9 @@ func renderExperiment(exp *Experiment) string {
 
 	if n > 0 {
 		b.WriteString("## Reports\n\n")
-		b.WriteString("Running totals as the owner reported them. Each row is permanent.\n\n")
+		b.WriteString("Running totals as the owner reported them. Each row is permanent. ")
+		first := exp.reports[0]
+		b.WriteString("The first report came " + core.Commas(first.Height-exp.lockedHeight) + " blocks after the plan was locked (" + span(first.Time.Sub(exp.lockedAt)) + ").\n\n")
 		b.WriteString("| # | Block | " + sanitize.TableCell(p.Control) + " | " + sanitize.TableCell(p.Variant) + " | Lift | Source |\n")
 		b.WriteString("|---|---|---|---|---|---|\n")
 		for i, r := range exp.reports {
@@ -221,7 +223,21 @@ func targetLabel(p core.Plan) string {
 
 // tallyLabel renders "268 of 1,530 (17.51%)".
 func tallyLabel(t core.Tally) string {
-	return core.Commas(t.Conversions) + " of " + core.Commas(t.Exposures) + " (" + core.FormatRate(t.RateBps()) + ")"
+	return core.Commas(t.Conversions) + " of " + core.Commas(t.Exposures) + " (" + t.RateText() + ")"
+}
+
+// span renders how long passed between two block times, in plain words.
+func span(d time.Duration) string {
+	minutes := int64(d / time.Minute)
+	switch {
+	case minutes < 1:
+		return "less than a minute"
+	case minutes < 120:
+		return core.Commas(minutes) + " minutes"
+	case minutes < 48*60:
+		return core.Commas(minutes/60) + " hours"
+	}
+	return core.Commas(minutes/(24*60)) + " days"
 }
 
 // stamp renders a block time in UTC.

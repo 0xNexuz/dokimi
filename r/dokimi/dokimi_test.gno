@@ -3,6 +3,7 @@ package dokimi
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"gno.land/p/nt/avl/v0"
 	"gno.land/p/nt/testutils/v0"
@@ -288,6 +289,28 @@ func TestHeightsAreRecorded(cur realm, t *testing.T) {
 	testing.SkipHeights(25)
 	Close(cross(cur), id)
 	uassert.Equal(t, locked+75, mustGet(id).closedHeight)
+}
+
+func TestSpan(t *testing.T) {
+	uassert.Equal(t, "less than a minute", span(0))
+	uassert.Equal(t, "less than a minute", span(59*time.Second))
+	uassert.Equal(t, "1 minutes", span(60*time.Second))
+	uassert.Equal(t, "119 minutes", span(119*time.Minute))
+	uassert.Equal(t, "2 hours", span(120*time.Minute))
+	uassert.Equal(t, "47 hours", span(47*time.Hour+59*time.Minute))
+	uassert.Equal(t, "2 days", span(48*time.Hour))
+	uassert.Equal(t, "19 days", span(19*24*time.Hour+3*time.Hour))
+}
+
+// The page says how long the plan had been locked when results first arrived.
+func TestRenderShowsLockToReportGap(cur realm, t *testing.T) {
+	reset()
+	testing.SetRealm(testing.NewUserRealm(alice))
+	id := Register(cross(cur), tTitle, tHypothesis, tMetric, tControl, tVariant, tDirection, tTarget, tMinSample)
+	testing.SkipHeights(1200)
+	AddReport(cross(cur), id, 100, 10, 100, 12, "")
+	page := Render("1")
+	uassert.True(t, strings.Contains(page, "The first report came 1,200 blocks after the plan was locked"))
 }
 
 func TestReportLimit(cur realm, t *testing.T) {

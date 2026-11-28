@@ -103,7 +103,7 @@ gno test ./r/dokimi
 gno lint ./p/dokimi ./r/dokimi
 ```
 
-There are 17 tests for the rules package and 21 for the realm. They cover the verdict maths at its limits, the
+There are 19 tests for the rules package and 23 for the realm. They cover the verdict maths at its limits, the
 owner-only checks, the rule that totals cannot go down, a realm acting as owner, and escaping of user text on the
 rendered pages.
 
