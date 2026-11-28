@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dokimi deployer</title>
+<style>
+  :root { color-scheme: light; --ink: #1b1f1d; --muted: #5d6763; --line: #d9dedb; --paper: #f6f4ee; --card: #ffffff; --go: #1f5d46; --warn: #8a4b00; --bad: #9b1c1c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--paper); }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  p.lead { color: var(--muted); margin: 0 0 24px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; margin: 0 0 14px; }
+  section h2 { font-size: 17px; margin: 0 0 6px; }
+  section p { margin: 0 0 12px; color: var(--muted); }
+  button { font: inherit; font-weight: 600; padding: 9px 16px; border-radius: 8px; border: 1px solid var(--go); background: var(--go); color: #fff; cursor: pointer; }
+  button:disabled { background: #c9d1cd; border-color: #c9d1cd; cursor: not-allowed; }
+  .state { margin: 10px 0 0; font-size: 15px; overflow-wrap: anywhere; }
+  .ok { color: var(--go); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+  label { display: inline-block; font-size: 14px; color: var(--muted); margin-right: 14px; }
+  input { font: inherit; width: 150px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; }
+  pre { background: #14181a; color: #e6ebe8; padding: 14px; border-radius: 8px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 420px; overflow: auto; margin: 0; }
+  a { color: var(--go); }
+  code { background: #eef1ee; padding: 1px 5px; border-radius: 4px; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Dokimi deployer</h1>
+  <p class="lead">Puts the two Dokimi packages on the Gno.land Onyx testnet with your Adena wallet. Do the steps in order. Nothing is sent until you approve it in Adena.</p>
+
+  <section>
+    <h2>1. Connect your wallet</h2>
+    <p>Adena will ask whether this page may see your address.</p>
+    <button id="connect">Connect Adena</button>
+    <div class="state" id="connectState"></div>
+  </section>
+
+  <section>
+    <h2>2. Switch Adena to Onyx</h2>
+    <p>Onyx is the hackathon testnet (chain ID <code>onyx-1</code>). If Adena does not know it yet, this adds it first.</p>
+    <button id="network" disabled>Switch to Onyx</button>
+    <div class="state" id="networkState"></div>
+  </section>
+
+  <section>
+    <h2>3. Deploy the rules package</h2>
+    <p id="rulesInfo">Loading package files.</p>
+    <button id="deployRules" disabled>Deploy rules package</button>
+    <div class="state" id="rulesState"></div>
+  </section>
+
+  <section>
+    <h2>4. Deploy the registry</h2>
+    <p id="registryInfo">Loading package files.</p>
+    <button id="deployRegistry" disabled>Deploy registry</button>
+    <div class="state" id="registryState"></div>
+  </section>
+
+  <section>
+    <h2>Fee settings</h2>
+    <p>Leave these alone unless a deploy fails with an "out of gas" or "insufficient fee" message.</p>
+    <label>Gas limit <input id="gasWanted" type="number" value="200000000"></label>
+    <label>Fee in ugnot <input id="gasFee" type="number" value="400000"></label>
+  </section>
+
+  <section>
+    <h2>Log</h2>
+    <p>If anything fails, copy everything in this box and send it.</p>
+    <pre id="log">Waiting for step 1.</pre>
+  </section>
+</main>
+
+<script>
+const CHAIN_ID = "onyx-1";
+const CHAIN_NAME = "Onyx";
+const RPC_URL = "https://rpc.onyx.testnets.gno.land:443";
+const GNOWEB = "https://onyx.testnets.gno.land";
+const OWNER = "g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft";
+
+const $ = (id) => document.getElementById(id);
+let packages = null;
+let address = "";
+
+function log(title, value) {
+  const text = value === undefined ? "" : "\n" + (typeof value === "string" ? value : JSON.stringify(value, null, 1));
+  const box = $("log");
+  box.textContent = (box.textContent === "Waiting for step 1." ? "" : box.textContent + "\n\n") + "[" + new Date().toISOString().slice(11, 19) + "] " + title + text;
+  box.scrollTop = box.scrollHeight;
+}
+
+function show(id, cls, html) {
+  const el = $(id);
+  el.className = "state " + cls;
+  el.innerHTML = html;
+}
+
+// Adena sometimes rejects with a result object instead of resolving with it.
+async function ask(label, fn) {
+  let res;
+  try { res = await fn(); } catch (err) { res = err && typeof err === "object" && "status" in err ? err : { status: "failure", type: "EXCEPTION", message: String(err && err.message || err) }; }
+  log(label, res);
+  return res || { status: "failure", type: "EMPTY", message: "No answer from Adena." };
+}
+
+const succeeded = (res) => res && (res.status === "success" || res.code === 0);
+
+async function loadPackages() {
+  try {
+    const res = await fetch("packages.json", { cache: "no-store" });
+    packages = await res.json();
+    for (const key of ["rules", "registry"]) {
+      const pkg = packages[key];
+      const bytes = pkg.files.reduce((n, f) => n + new TextEncoder().encode(f.body).length, 0);
+      $(key + "Info").innerHTML = "Path: <code>" + pkg.path + "</code><br>" + pkg.files.length + " files, " + bytes.toLocaleString() + " bytes. The chain locks about " + (bytes / 10000).toFixed(1) + " test GNOT as a storage deposit.";
+    }
+    log("Package files loaded", { rules: packages.rules.path, registry: packages.registry.path });
+  } catch (err) {
+    log("Could not load packages.json", String(err));
+  }
+}
+
+$("connect").onclick = async () => {
+  if (!window.adena) {
+    show("connectState", "bad", "Adena was not found in this browser. Install it from adena.app, then reload this page.");
+    log("Adena not found");
+    return;
+  }
+  const est = await ask("AddEstablish", () => window.adena.AddEstablish("Dokimi deployer"));
+  if (!succeeded(est) && est.type !== "ALREADY_CONNECTED") {
+    show("connectState", "bad", "Adena did not connect: " + (est.message || est.type));
+    return;
+  }
+  const acc = await ask("GetAccount", () => window.adena.GetAccount());
+  if (!succeeded(acc) || !acc.data || !acc.data.address) {
+    show("connectState", "bad", "Could not read your address: " + (acc.message || acc.type));
+    return;
+  }
+  address = acc.data.address;
+  if (address !== OWNER) {
+    show("connectState", "bad", "Connected as " + address + ". These packages can only be deployed by " + OWNER + ". Switch account in Adena and reload.");
+    return;
+  }
+  show("connectState", "ok", "Connected as " + address + ". Adena is on chain <b>" + (acc.data.chainId || "unknown") + "</b>.");
+  $("network").disabled = false;
+  if (acc.data.chainId === CHAIN_ID) onOnyx();
+};
+
+function onOnyx() {
+  show("networkState", "ok", "Adena is on Onyx.");
+  $("deployRules").disabled = !packages;
+  $("deployRegistry").disabled = !packages;
+}
+
+$("network").onclick = async () => {
+  let res = await ask("SwitchNetwork", () => window.adena.SwitchNetwork(CHAIN_ID));
+  if (!succeeded(res) && res.type !== "REDUNDANT_CHANGE_REQUEST") {
+    const added = await ask("AddNetwork", () => window.adena.AddNetwork({ chainId: CHAIN_ID, chainName: CHAIN_NAME, rpcUrl: RPC_URL }));
+    if (!succeeded(added) && added.type !== "NETWORK_ALREADY_EXISTS") {
+      show("networkState", "bad", "Adena could not add Onyx: " + (added.message || added.type));
+      return;
+    }
+    res = await ask("SwitchNetwork (after adding)", () => window.adena.SwitchNetwork(CHAIN_ID));
+  }
+  const acc = await ask("GetAccount", () => window.adena.GetAccount());
+  if (acc.data && acc.data.chainId === CHAIN_ID) {
+    onOnyx();
+  } else {
+    show("networkState", "bad", "Adena is still on " + ((acc.data && acc.data.chainId) || "another network") + ". Open Adena, pick Onyx by hand, then press this button again.");
+  }
+};
+
+async function deploy(key, stateId) {
+  const pkg = packages[key];
+  const gasWanted = Number($("gasWanted").value);
+  const gasFee = Number($("gasFee").value);
+  show(stateId, "warn", "Waiting for you to approve in Adena.");
+
+  // Current chain format first. Older Adena builds used "deposit" instead.
+  const shapes = [
+    { label: "send + max_deposit", value: { creator: address, package: pkg, send: "", max_deposit: "" } },
+    { label: "deposit", value: { creator: address, package: pkg, deposit: "" } },
+  ];
+  let res;
+  for (const shape of shapes) {
+    res = await ask("DoContract addpkg " + pkg.path + " (" + shape.label + ")", () =>
+      window.adena.DoContract({ messages: [{ type: "/vm.m_addpkg", value: shape.value }], gasFee, gasWanted, memo: "" }));
+    if (succeeded(res)) break;
+    if (res.type !== "INVALID_FORMAT" && res.type !== "UNSUPPORTED_TYPE") break;
+  }
+
+  if (succeeded(res)) {
+    const page = GNOWEB + pkg.path.replace("gno.land", "");
+    const hash = res.data && res.data.hash ? " Transaction: " + res.data.hash + "." : "";
+    show(stateId, "ok", "Sent." + hash + " Give it about ten seconds, then open <a target=\"_blank\" rel=\"noopener\" href=\"" + page + "\">" + page + "</a>.");
+  } else if (res.type === "TRANSACTION_REJECTED") {
+    show(stateId, "warn", "You rejected it in Adena. Nothing was sent.");
+  } else {
+    show(stateId, "bad", "It did not go through: " + (res.message || res.type) + ". Copy the log below and send it.");
+  }
+}
+
+$("deployRules").onclick = () => deploy("rules", "rulesState");
+$("deployRegistry").onclick = () => deploy("registry", "registryState");
+
+loadPackages();
+</script>
+</body>
+</html>

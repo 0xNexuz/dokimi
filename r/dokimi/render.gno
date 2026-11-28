@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	core "gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi"
+	core "gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v0"
 	"gno.land/p/nt/markdown/sanitize/v0"
 )
 
@@ -15,10 +15,10 @@ const (
 
 	// webPath is this realm's address on gnoweb, used to build links. It is
 	// the module path in gnomod.toml without the chain domain.
-	webPath = "/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi"
+	webPath = "/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v0"
 
 	// rulesPath is the import path of the pure package holding the rules.
-	rulesPath = "gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi"
+	rulesPath = "gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v0"
 )
 
 // Render draws the registry for gnoweb.

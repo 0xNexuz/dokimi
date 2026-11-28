@@ -7,7 +7,7 @@
 //
 // While the test runs the owner reports running totals. Every report is kept,
 // totals can only go up, and closing the experiment judges the last report
-// against the plan with the rules in gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi.
+// against the plan with the rules in gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v0.
 //
 // An owner is whoever called Register: a person's account, or another realm
 // that wants its own experiments on the public record.
@@ -19,7 +19,7 @@ import (
 	"strconv"
 	"time"
 
-	core "gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi"
+	core "gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v0"
 	"gno.land/p/nt/avl/v0"
 )
 

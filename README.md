@@ -38,8 +38,11 @@ check runs first on purpose.
 
 | Path | On-chain path | What it is |
 |---|---|---|
-| `p/dokimi` | `gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi` | Pure package with the rules: plan checks, the fingerprint and the verdict maths. No state, no coins. |
-| `r/dokimi` | `gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi` | The registry realm: stores plans, reports, notes and verdicts, and renders the pages. |
+| `p/dokimi` | `gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v0` | Pure package with the rules: plan checks, the fingerprint and the verdict maths. No state, no coins. |
+| `r/dokimi` | `gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v0` | The registry realm: stores plans, reports, notes and verdicts, and renders the pages. |
+
+`web/` holds a one-page deployer that sends both packages to Onyx through the Adena wallet. `web/pack.py` rebuilds
+its bundle after any change to the Gno files.
 
 ### The registry realm
 
@@ -62,7 +65,7 @@ own experiments on the record and other contracts can act on `Status(id)`.
 Any realm can import the rules without using the registry:
 
 ```go
-import dokimi "gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi"
+import dokimi "gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v0"
 
 plan := dokimi.Plan{
 	Title:      "Short signup page vs current page",
