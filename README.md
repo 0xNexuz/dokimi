@@ -5,8 +5,11 @@
 Dokimi is a public record for experiments such as A/B tests, built on [Gno.land](https://gno.land). You lock a plan
 on-chain before the test begins. Results are added later and judged only against that plan.
 
-> **Status (28 Nov 2026):** the code is written and its tests pass locally. It is **not deployed yet**. The live
-> link on the Onyx testnet will be added here once it is.
+**Live on the Gno.land Onyx testnet (chain `onyx-1`):**
+
+- Registry: https://onyx.testnets.gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1
+- First experiment on record: https://onyx.testnets.gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1:1
+- Rules package: https://onyx.testnets.gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1
 
 Built for the Gnome Tavern Hackathon.
 
@@ -33,6 +36,21 @@ does the same for product and growth experiments, with a blockchain as the place
 
 A test that stops before its planned sample is always **inconclusive**, however good its numbers look. The sample
 check runs first on purpose.
+
+## What is on the record so far
+
+Experiment 1 is a replay of the 1954 Salk polio vaccine field trial, entered on 30 Nov 2026 with the published counts
+from the placebo-controlled areas: 33 paralytic cases among 200,745 vaccinated children and 115 among 201,229 given a
+placebo (Francis 1955, Tables 2 and 3, as adapted by Paul Meier). Dokimi computes a change of -71.23% against a
+target of -50% and records **Target met**.
+
+It is a replay, not a real pre-registration: the plan was written in 2026, long after the results were public, and
+the target and minimum sample are ours, not the trial's. The page itself shows this. It says the first report came
+4 minutes after the plan was locked.
+
+An earlier rehearsal copy lives at `.../dokimi/v0`. During that rehearsal two group sizes were recorded wrongly
+because number boxes in the form changed value when the page was scrolled. That is why `v1` uses plain text boxes
+and has a correction function.
 
 ## What is in this repo
 
