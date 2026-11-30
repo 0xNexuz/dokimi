@@ -291,6 +291,81 @@ func TestHeightsAreRecorded(cur realm, t *testing.T) {
 	uassert.Equal(t, locked+75, mustGet(id).closedHeight)
 }
 
+// A correction may lower a total, needs a reason, and leaves the mistaken
+// report on the record.
+func TestCorrection(cur realm, t *testing.T) {
+	reset()
+	testing.SetRealm(testing.NewUserRealm(alice))
+	id := Register(cross(cur), tTitle, tHypothesis, tMetric, tControl, tVariant, tDirection, tTarget, 1000)
+
+	uassert.AbortsWithMessage(t, cur, "there is no report to correct yet", func() {
+		AddCorrection(cross(cur), id, 100, 10, 100, 12, "nothing to fix")
+	})
+
+	AddReport(cross(cur), id, 4000, 700, 4000, 905, "typed 905 instead of 805")
+	uassert.AbortsContains(t, cur, "totals cannot go down", func() {
+		AddReport(cross(cur), id, 4000, 700, 4000, 805, "")
+	})
+	uassert.AbortsWithMessage(t, cur, "a correction needs a reason", func() {
+		AddCorrection(cross(cur), id, 4000, 700, 4000, 805, "")
+	})
+	uassert.AbortsContains(t, cur, "conversions cannot exceed exposures", func() {
+		AddCorrection(cross(cur), id, 4000, 4001, 4000, 805, "fix")
+	})
+
+	AddCorrection(cross(cur), id, 4000, 700, 4000, 805, "Variant conversions were mistyped as 905.")
+	exp := mustGet(id)
+	uassert.Equal(t, 2, len(exp.reports), "the mistaken report is still there")
+	uassert.False(t, exp.reports[0].Correction)
+	uassert.True(t, exp.reports[1].Correction)
+	uassert.Equal(t, int64(905), exp.reports[0].Variant.Conversions)
+
+	// Later reports build on the corrected totals.
+	uassert.AbortsContains(t, cur, "totals cannot go down", func() {
+		AddReport(cross(cur), id, 4000, 700, 4000, 804, "")
+	})
+	AddReport(cross(cur), id, 4100, 715, 4100, 830, "day 5")
+
+	page := Render("1")
+	uassert.True(t, strings.Contains(page, "**1 of 3 rows are corrections.**"))
+	uassert.True(t, strings.Contains(page, "**Correction.** Variant conversions were mistyped as 905"))
+	uassert.True(t, strings.Contains(page, "<gno-form exec=\"AddCorrection\">"))
+}
+
+func TestCorrectionRules(cur realm, t *testing.T) {
+	reset()
+	testing.SetRealm(testing.NewUserRealm(alice))
+	id := Register(cross(cur), tTitle, tHypothesis, tMetric, tControl, tVariant, tDirection, tTarget, 1000)
+	AddReport(cross(cur), id, 4000, 700, 4000, 905, "")
+
+	// Only the owner can correct.
+	testing.SetRealm(testing.NewUserRealm(bob))
+	uassert.AbortsWithMessage(t, cur, "only the owner can do this", func() {
+		AddCorrection(cross(cur), id, 4000, 700, 4000, 100, "sabotage")
+	})
+
+	// The verdict uses the correction when it is the last report.
+	testing.SetRealm(testing.NewUserRealm(alice))
+	AddCorrection(cross(cur), id, 4000, 700, 4000, 784, "Read the wrong column.")
+	uassert.Equal(t, "missed", Close(cross(cur), id))
+
+	// A closed experiment cannot be corrected.
+	uassert.AbortsWithMessage(t, cur, "experiment is closed", func() {
+		AddCorrection(cross(cur), id, 4000, 700, 4000, 905, "second thoughts")
+	})
+	uassert.False(t, strings.Contains(Render("1"), "<gno-form exec=\"AddCorrection\">"))
+}
+
+// No form field uses a number input: scrolling over one changes its value.
+func TestFormsUseTextInputs(cur realm, t *testing.T) {
+	reset()
+	testing.SetRealm(testing.NewUserRealm(alice))
+	id := Register(cross(cur), tTitle, tHypothesis, tMetric, tControl, tVariant, tDirection, tTarget, tMinSample)
+	AddReport(cross(cur), id, 100, 10, 100, 12, "")
+	uassert.False(t, strings.Contains(Render(""), "type=\"number\""))
+	uassert.False(t, strings.Contains(Render("1"), "type=\"number\""))
+}
+
 func TestSpan(t *testing.T) {
 	uassert.Equal(t, "less than a minute", span(0))
 	uassert.Equal(t, "less than a minute", span(59*time.Second))

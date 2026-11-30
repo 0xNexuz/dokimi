@@ -247,12 +247,12 @@ func Judge(p Plan, control, variant Tally) Verdict {
 	if gain >= p.TargetBps {
 		v.Outcome = Met
 		v.Reason = "The change of " + FormatBps(lift) + " reached the target of " +
-			targetText(p) + " set before the test."
+			targetText(p) + " locked in the plan."
 		return v
 	}
 	v.Outcome = Missed
 	v.Reason = "The change of " + FormatBps(lift) + " did not reach the target of " +
-		targetText(p) + " set before the test."
+		targetText(p) + " locked in the plan."
 	return v
 }
 

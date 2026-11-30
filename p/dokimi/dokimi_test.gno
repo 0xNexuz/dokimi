@@ -164,6 +164,15 @@ func TestJudgeMissed(t *testing.T) {
 	uassert.Equal(t, int64(1200), v.LiftBps)
 }
 
+// The verdict sentence claims only what the registry can prove: the target
+// was locked in the plan.
+func TestJudgeReasonWording(t *testing.T) {
+	v := Judge(samplePlan(), Tally{Exposures: 4000, Conversions: 700}, Tally{Exposures: 4000, Conversions: 805})
+	uassert.Equal(t, "The change of +15.00% reached the target of +15.00% locked in the plan.", v.Reason)
+	v = Judge(samplePlan(), Tally{Exposures: 4000, Conversions: 700}, Tally{Exposures: 4000, Conversions: 784})
+	uassert.Equal(t, "The change of +12.00% did not reach the target of +15.00% locked in the plan.", v.Reason)
+}
+
 func TestJudgeMet(t *testing.T) {
 	// 17.5% vs 20.125% at full sample: exactly +15.0%.
 	v := Judge(samplePlan(), Tally{Exposures: 4000, Conversions: 700}, Tally{Exposures: 4000, Conversions: 805})

@@ -25,7 +25,7 @@ does the same for product and growth experiments, with a blockchain as the place
    how many people each version must reach. The plan is stored with the block it was written in and a SHA-256
    fingerprint of its text. After that it cannot be changed by anyone, including you.
 2. **Report.** While the test runs you add running totals for both versions. Every report is kept, and no total can
-   go down.
+   go down. A mistake is fixed with a correction, which is marked as one and never replaces the report it corrects.
 3. **Close.** The last report is judged against the locked plan. The verdict is one of:
    - **met**: the change reached the target in the expected direction
    - **missed**: the sample was large enough and the target was not reached
@@ -38,8 +38,8 @@ check runs first on purpose.
 
 | Path | On-chain path | What it is |
 |---|---|---|
-| `p/dokimi` | `gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v0` | Pure package with the rules: plan checks, the fingerprint and the verdict maths. No state, no coins. |
-| `r/dokimi` | `gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v0` | The registry realm: stores plans, reports, notes and verdicts, and renders the pages. |
+| `p/dokimi` | `gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1` | Pure package with the rules: plan checks, the fingerprint and the verdict maths. No state, no coins. |
+| `r/dokimi` | `gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1` | The registry realm: stores plans, reports, notes and verdicts, and renders the pages. |
 
 `web/` holds a one-page deployer that sends both packages to Onyx through the Adena wallet. `web/pack.py` rebuilds
 its bundle after any change to the Gno files.
@@ -50,6 +50,7 @@ its bundle after any change to the Gno files.
 |---|---|---|
 | `Register(title, hypothesis, metric, control, variant, direction, target, minSample)` | anyone | Locks a plan and returns its number. The caller becomes the owner. |
 | `AddReport(id, controlExposures, controlConversions, variantExposures, variantConversions, source)` | owner | Adds running totals. Refused if any total goes down or the experiment is closed. |
+| `AddCorrection(id, controlExposures, controlConversions, variantExposures, variantConversions, reason)` | owner | Replaces the totals after a mistake. It may lower a total, needs a reason, and is shown as a correction. The mistaken report stays on the record. |
 | `AddNote(id, text)` | owner | Adds a public remark, for example that a test ended early. Notes are never edited or removed. |
 | `Close(id)` | owner | Stores the verdict of the last report. Works once. |
 | `Status(id)`, `OwnerOf(id)`, `DigestOf(id)`, `LiftOf(id)`, `Count()` | anyone, read-only | Let people and other realms read the record. |
@@ -65,7 +66,7 @@ own experiments on the record and other contracts can act on `Status(id)`.
 Any realm can import the rules without using the registry:
 
 ```go
-import dokimi "gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v0"
+import dokimi "gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1"
 
 plan := dokimi.Plan{
 	Title:      "Short signup page vs current page",
@@ -106,7 +107,7 @@ gno test ./r/dokimi
 gno lint ./p/dokimi ./r/dokimi
 ```
 
-There are 19 tests for the rules package and 23 for the realm. They cover the verdict maths at its limits, the
+There are 20 tests for the rules package and 26 for the realm. They cover the verdict maths at its limits, the
 owner-only checks, the rule that totals cannot go down, a realm acting as owner, and escaping of user text on the
 rendered pages.
 

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	core "gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v0"
+	core "gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1"
 	"gno.land/p/nt/markdown/sanitize/v0"
 )
 
@@ -15,10 +15,10 @@ const (
 
 	// webPath is this realm's address on gnoweb, used to build links. It is
 	// the module path in gnomod.toml without the chain domain.
-	webPath = "/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v0"
+	webPath = "/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1"
 
 	// rulesPath is the import path of the pure package holding the rules.
-	rulesPath = "gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v0"
+	rulesPath = "gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1"
 )
 
 // Render draws the registry for gnoweb.
@@ -84,12 +84,12 @@ func renderHome() string {
 	b.WriteString("<gno-select name=\"direction\" value=\"increase\" selected=\"true\" description=\"Which way the metric should move\" />\n")
 	b.WriteString("<gno-select name=\"direction\" value=\"decrease\" />\n")
 	b.WriteString("<gno-input name=\"target\" type=\"text\" placeholder=\"Target in percent\" description=\"The smallest relative change that counts as a win, for example 15\" required=\"true\" />\n")
-	b.WriteString("<gno-input name=\"minSample\" type=\"number\" placeholder=\"Minimum sample per arm\" description=\"How many people each version must reach before the result counts\" required=\"true\" />\n")
+	b.WriteString("<gno-input name=\"minSample\" type=\"text\" placeholder=\"Minimum sample per arm\" description=\"How many people each version must reach before the result counts\" required=\"true\" />\n")
 	b.WriteString("</gno-form>\n\n")
 
 	b.WriteString("## How it works\n\n")
 	b.WriteString("1. **Lock.** The plan is stored with the block it was written in and a fingerprint of its text.\n")
-	b.WriteString("2. **Report.** The owner adds running totals. Every report is kept and no total can go down.\n")
+	b.WriteString("2. **Report.** The owner adds running totals. Every report is kept and no total can go down. A mistake is fixed with a correction, which is shown as one and never replaces the report it corrects.\n")
 	b.WriteString("3. **Close.** The last report is judged against the locked plan: **met**, **missed** or **inconclusive**. ")
 	b.WriteString("A test stopped before its planned sample is always inconclusive, however good the numbers look.\n\n")
 	b.WriteString("Other realms can register their own experiments here, or import the rules from `" + rulesPath + "`.\n")
@@ -105,7 +105,7 @@ func renderExperiment(exp *Experiment) string {
 	b.WriteString("[All experiments](" + webPath + ") · Experiment " + id + " · **" + statusLabel(exp) + "**\n\n")
 	b.WriteString("> " + sanitize.InlineText(p.Hypothesis) + "\n\n")
 
-	b.WriteString("## The plan, locked before the test\n\n")
+	b.WriteString("## The locked plan\n\n")
 	b.WriteString("| | |\n|---|---|\n")
 	b.WriteString("| Metric | " + sanitize.TableCell(p.Metric) + " |\n")
 	b.WriteString("| Control | " + sanitize.TableCell(p.Control) + " |\n")
@@ -135,6 +135,9 @@ func renderExperiment(exp *Experiment) string {
 	if n > 0 {
 		b.WriteString("## Reports\n\n")
 		b.WriteString("Running totals as the owner reported them. Each row is permanent. ")
+		if c := corrections(exp); c > 0 {
+			b.WriteString("**" + strconv.Itoa(c) + " of " + strconv.Itoa(n) + " rows are corrections.** ")
+		}
 		first := exp.reports[0]
 		b.WriteString("The first report came " + core.Commas(first.Height-exp.lockedHeight) + " blocks after the plan was locked (" + span(first.Time.Sub(exp.lockedAt)) + ").\n\n")
 		b.WriteString("| # | Block | " + sanitize.TableCell(p.Control) + " | " + sanitize.TableCell(p.Variant) + " | Lift | Source |\n")
@@ -145,7 +148,9 @@ func renderExperiment(exp *Experiment) string {
 				lift = core.FormatBps(l)
 			}
 			source := sanitize.TableCell(r.Source)
-			if source == "" {
+			if r.Correction {
+				source = "**Correction.** " + sanitize.TableCell(r.Reason)
+			} else if source == "" {
 				source = "not given"
 			}
 			b.WriteString("| " + strconv.Itoa(i+1))
@@ -171,25 +176,48 @@ func renderExperiment(exp *Experiment) string {
 	if !exp.closed {
 		b.WriteString("**Add a report.** Enter totals since the start of the test, not the change since your last report.\n\n")
 		b.WriteString("<gno-form exec=\"AddReport\">\n")
-		b.WriteString("<gno-input name=\"id\" type=\"number\" value=\"" + id + "\" readonly=\"true\" description=\"Experiment number\" />\n")
-		b.WriteString("<gno-input name=\"controlExposures\" type=\"number\" placeholder=\"Control exposures\" description=\"People who saw the control\" required=\"true\" />\n")
-		b.WriteString("<gno-input name=\"controlConversions\" type=\"number\" placeholder=\"Control conversions\" description=\"Of those, how many did the thing the metric counts\" required=\"true\" />\n")
-		b.WriteString("<gno-input name=\"variantExposures\" type=\"number\" placeholder=\"Variant exposures\" description=\"People who saw the variant\" required=\"true\" />\n")
-		b.WriteString("<gno-input name=\"variantConversions\" type=\"number\" placeholder=\"Variant conversions\" description=\"Of those, how many did the thing the metric counts\" required=\"true\" />\n")
+		b.WriteString("<gno-input name=\"id\" type=\"text\" value=\"" + id + "\" readonly=\"true\" description=\"Experiment number\" />\n")
+		b.WriteString("<gno-input name=\"controlExposures\" type=\"text\" placeholder=\"Control exposures\" description=\"People who saw the control\" required=\"true\" />\n")
+		b.WriteString("<gno-input name=\"controlConversions\" type=\"text\" placeholder=\"Control conversions\" description=\"Of those, how many did the thing the metric counts\" required=\"true\" />\n")
+		b.WriteString("<gno-input name=\"variantExposures\" type=\"text\" placeholder=\"Variant exposures\" description=\"People who saw the variant\" required=\"true\" />\n")
+		b.WriteString("<gno-input name=\"variantConversions\" type=\"text\" placeholder=\"Variant conversions\" description=\"Of those, how many did the thing the metric counts\" required=\"true\" />\n")
 		b.WriteString("<gno-input name=\"source\" type=\"text\" placeholder=\"Source\" description=\"Where these numbers come from, for example your analytics dashboard\" />\n")
 		b.WriteString("</gno-form>\n\n")
 
+		if n > 0 {
+			b.WriteString("**Correct a mistake.** If a report was wrong, enter the right totals and say what happened. The wrong report stays visible and this one is marked as a correction.\n\n")
+			b.WriteString("<gno-form exec=\"AddCorrection\">\n")
+			b.WriteString("<gno-input name=\"id\" type=\"text\" value=\"" + id + "\" readonly=\"true\" description=\"Experiment number\" />\n")
+			b.WriteString("<gno-input name=\"controlExposures\" type=\"text\" placeholder=\"Control exposures\" description=\"The right total of people who saw the control\" required=\"true\" />\n")
+			b.WriteString("<gno-input name=\"controlConversions\" type=\"text\" placeholder=\"Control conversions\" description=\"The right total of conversions for the control\" required=\"true\" />\n")
+			b.WriteString("<gno-input name=\"variantExposures\" type=\"text\" placeholder=\"Variant exposures\" description=\"The right total of people who saw the variant\" required=\"true\" />\n")
+			b.WriteString("<gno-input name=\"variantConversions\" type=\"text\" placeholder=\"Variant conversions\" description=\"The right total of conversions for the variant\" required=\"true\" />\n")
+			b.WriteString("<gno-input name=\"reason\" type=\"text\" placeholder=\"Reason\" description=\"What was wrong with the earlier report\" required=\"true\" />\n")
+			b.WriteString("</gno-form>\n\n")
+		}
+
 		b.WriteString("**Close the experiment.** This stores the verdict for good. No reports can be added afterwards.\n\n")
 		b.WriteString("<gno-form exec=\"Close\">\n")
-		b.WriteString("<gno-input name=\"id\" type=\"number\" value=\"" + id + "\" readonly=\"true\" description=\"Experiment number\" />\n")
+		b.WriteString("<gno-input name=\"id\" type=\"text\" value=\"" + id + "\" readonly=\"true\" description=\"Experiment number\" />\n")
 		b.WriteString("</gno-form>\n\n")
 	}
 	b.WriteString("**Add a note.** Use it to tell readers about anything that changed, such as a test that ended early.\n\n")
 	b.WriteString("<gno-form exec=\"AddNote\">\n")
-	b.WriteString("<gno-input name=\"id\" type=\"number\" value=\"" + id + "\" readonly=\"true\" description=\"Experiment number\" />\n")
+	b.WriteString("<gno-input name=\"id\" type=\"text\" value=\"" + id + "\" readonly=\"true\" description=\"Experiment number\" />\n")
 	b.WriteString("<gno-input name=\"text\" type=\"text\" placeholder=\"Note\" description=\"One line, shown publicly with the block it was added in\" required=\"true\" />\n")
 	b.WriteString("</gno-form>\n")
 	return b.String()
+}
+
+// corrections counts the reports that were added as corrections.
+func corrections(exp *Experiment) int {
+	c := 0
+	for _, r := range exp.reports {
+		if r.Correction {
+			c++
+		}
+	}
+	return c
 }
 
 // statusLabel is the one-word state shown in lists and headers.

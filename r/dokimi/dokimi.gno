@@ -5,9 +5,10 @@
 // number of people each arm must reach. The block height and a fingerprint of
 // the plan are stored with it. From then on the plan cannot be edited.
 //
-// While the test runs the owner reports running totals. Every report is kept,
-// totals can only go up, and closing the experiment judges the last report
-// against the plan with the rules in gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v0.
+// While the test runs the owner reports running totals. Every report is kept
+// and totals can only go up. A mistake is fixed by adding a correction, which
+// is marked as one and never replaces the report it corrects. Closing the
+// experiment judges the last report against the plan with the rules in gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1.
 //
 // An owner is whoever called Register: a person's account, or another realm
 // that wants its own experiments on the public record.
@@ -19,7 +20,7 @@ import (
 	"strconv"
 	"time"
 
-	core "gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v0"
+	core "gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1"
 	"gno.land/p/nt/avl/v0"
 )
 
@@ -37,6 +38,12 @@ type Report struct {
 	Control core.Tally
 	Variant core.Tally
 	Source  string // where the numbers came from, in the owner's words
+
+	// Correction marks a report that replaces a mistaken one. It is the only
+	// kind of report allowed to lower a total, and it is shown as a correction
+	// with its reason for as long as the experiment exists.
+	Correction bool
+	Reason     string
 }
 
 // Note is a public remark by the owner, for example a change of plan that
@@ -152,6 +159,53 @@ func AddReport(cur realm, id uint64, controlExposures, controlConversions, varia
 
 	chain.Emit(
 		"ReportAdded",
+		"id", strconv.FormatUint(exp.id, 10),
+		"report", strconv.Itoa(len(exp.reports)),
+	)
+}
+
+// AddCorrection replaces the running totals after a mistake, for example a
+// mistyped count. Unlike AddReport it may lower a total, so it asks for a
+// reason and is shown on the page as a correction. The mistaken report stays
+// on the record: a correction is added after it, never written over it.
+// Only the owner can correct, and only while the experiment is open.
+func AddCorrection(cur realm, id uint64, controlExposures, controlConversions, variantExposures, variantConversions int64, reason string) {
+	exp := mustGet(id)
+	assertOwner(cur.Previous().Address(), exp)
+	if exp.closed {
+		panic("experiment is closed")
+	}
+	if len(exp.reports) == 0 {
+		panic("there is no report to correct yet")
+	}
+	if len(exp.reports) >= MaxReports {
+		panic("report limit reached, close the experiment")
+	}
+
+	control := core.Tally{Exposures: controlExposures, Conversions: controlConversions}
+	variant := core.Tally{Exposures: variantExposures, Conversions: variantConversions}
+	if err := control.Validate(); err != nil {
+		panic(exp.plan.Control + ": " + err.Error())
+	}
+	if err := variant.Validate(); err != nil {
+		panic(exp.plan.Variant + ": " + err.Error())
+	}
+	if reason == "" {
+		panic("a correction needs a reason")
+	}
+	checkOptionalText("reason", reason)
+
+	exp.reports = append(exp.reports, Report{
+		Height:     runtime.ChainHeight(),
+		Time:       time.Now(),
+		Control:    control,
+		Variant:    variant,
+		Correction: true,
+		Reason:     reason,
+	})
+
+	chain.Emit(
+		"CorrectionAdded",
 		"id", strconv.FormatUint(exp.id, 10),
 		"report", strconv.Itoa(len(exp.reports)),
 	)
