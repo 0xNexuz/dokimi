@@ -217,6 +217,8 @@ if registry.OwnerOf(experiment) != cur.Previous().Address() {
 backed := core.Outcome(registry.Status(experiment)) == core.Met
 ```
 
+![The Backed board on the Onyx testnet, showing one backed claim and one that is not backed](docs/backed.png)
+
 It is live on Onyx with one claim for each experiment on the record. The claim about experiment 1 shows as
 **Backed**, because that verdict is "met". The claim about experiment 2 shows as **Not backed**, because that verdict
 is "inconclusive". Both standings are read from the registry when the page is drawn.
