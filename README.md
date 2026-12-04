@@ -64,6 +64,78 @@ An earlier rehearsal copy lives at `.../dokimi/v0`. During that rehearsal two gr
 because number boxes in the form changed value when the page was scrolled. That is why `v1` uses plain text boxes
 and has a correction function.
 
+## How Dokimi uses Gno.land
+
+Everything runs on-chain. There is no server and no database, and the pages you see are drawn by the contract.
+
+| What | Where in the code | What Gno.land does |
+|---|---|---|
+| The rules | `p/dokimi`, a pure package | Holds the plan checks, the fingerprint and the verdict maths. The registry imports it, and any other realm can import it too. |
+| The record | `r/dokimi`, a realm | Plans, reports, notes and verdicts are ordinary Gno variables in the realm. The Gno VM saves them after every transaction. |
+| Who may write | `cur.Previous().Address()` in each crossing function | Gives the realm the real caller, so only the account or realm that locked a plan can report on it or close it. |
+| Proof of order | `runtime.ChainHeight()` and block time | Every plan, report, note and verdict is stored with the block it was written in. This is the evidence that the plan came first. |
+| The pages | `Render(path)` in `r/dokimi/render.gno` | gnoweb calls it to draw the home page and each experiment page. There is no separate front end. |
+| The forms | `<gno-form>` tags returned by `Render` | gnoweb turns them into transactions that you approve in the Adena wallet. |
+| Events | `chain.Emit` | `PlanLocked`, `ReportAdded`, `CorrectionAdded`, `NoteAdded` and `ExperimentClosed`, for indexers and other tools. |
+| The fingerprint | `crypto/sha256` from the Gno standard library | Lets anyone check that a plan they were shown is the one that was locked. |
+| Tests | `gno test` | Tests run inside the Gno VM and switch caller with `testing.SetRealm`, including a realm acting as owner. |
+
+The only thing outside the chain is `web/`, a one-page tool used once to deploy the two packages from a wallet.
+
+## Try it yourself
+
+### Read the record (no wallet needed)
+
+1. Open the [registry](https://onyx.testnets.gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1).
+2. Open [experiment 1](https://onyx.testnets.gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1:1) or
+   [experiment 2](https://onyx.testnets.gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1:2). Each page shows the
+   locked plan, every report with its block, the owner's notes and the verdict.
+3. Press **Source** at the top of the page to read the deployed code. It is the same as `p/dokimi` and `r/dokimi` in
+   this repo.
+
+You can also ask the chain directly with `gnokey`, the Gno command-line tool:
+
+```sh
+gnokey query -remote "https://rpc.onyx.testnets.gno.land" \
+  -data "gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1.Status(1)" vm/qeval
+# ("met" string)
+
+gnokey query -remote "https://rpc.onyx.testnets.gno.land" \
+  -data "gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1.Status(2)" vm/qeval
+# ("inconclusive" string)
+```
+
+`Matches` checks a plan you were shown against the one that was locked. This call returns `(true bool)` for
+experiment 2, and `(false bool)` if you change a single character, for example the target from `30` to `20`:
+
+```sh
+gnokey query -remote "https://rpc.onyx.testnets.gno.land" -data 'gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1.Matches(2,"Problem-first vs product-first X post","A post that opens with the problem gets more link clicks per view than a post that opens with the product. Counts are read from X post analytics 72 hours after each post.","link clicks per view at 72h (X analytics)","Product-first post","Problem-first post","increase","30",300)' vm/qeval
+```
+
+### Run your own experiment (about five minutes)
+
+1. Install the [Adena wallet](https://www.adena.app) and create an account.
+2. Add the Onyx testnet to Adena as a custom network: chain ID `onyx-1`, RPC URL
+   `https://rpc.onyx.testnets.gno.land`. If you prefer, open https://dokimi-pi.vercel.app and press only the first
+   two buttons, **Connect Adena** and **Switch to Onyx**, which add it for you. The other two buttons deploy the
+   packages and are not needed.
+3. Get free test GNOT for Onyx from the [faucet](https://faucet.gno.land).
+4. Open the [registry](https://onyx.testnets.gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1), fill in
+   **Lock a new plan** and approve the transaction in Adena. For a quick run use a target of `15` and a minimum
+   sample of `3800`.
+5. Your plan appears at the top of the list. Open it and use **Add a report** with control `4000` and `700`, and
+   variant `4000` and `784`. The page now says the verdict would be **Target missed**, because the change is +12.00%
+   and the plan asked for +15.00%.
+6. Press **Close the experiment**. The verdict is stored and the report form disappears.
+
+Things that should be refused, each with a plain message:
+
+| Try this | The chain answers |
+|---|---|
+| Add a report to experiment 1 or 2, which you do not own | `only the owner can do this` |
+| Report a total lower than your last one | `totals cannot go down` |
+| Close an experiment that has no report | `add at least one report before closing` |
+
 ## What is in this repo
 
 | Path | On-chain path | What it is |
@@ -129,7 +201,9 @@ is computed from the raw counts, not from rounded rates.
 
 ## Run the tests
 
-You need the [Gno tools](https://docs.gno.land/builders/install) v1.8.0 or later.
+You need the [Gno tools](https://docs.gno.land/builders/install) v1.8.0 or later, installed from source so that
+`gno` can find its standard library. Run the commands from the root of this repo. The first run downloads the
+standard packages the code imports, so it needs an internet connection.
 
 ```sh
 gno test ./p/dokimi
