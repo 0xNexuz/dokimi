@@ -12,6 +12,8 @@ on-chain before the test begins. Results are added later and judged only against
 - Experiment 2, a live pre-registered test: https://onyx.testnets.gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1:2
 - Rules package: https://onyx.testnets.gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1
 
+**Demo video (3 minutes):** https://youtu.be/8ri0jsTC9eM
+
 Built for the Gnome Tavern Hackathon.
 
 ## The problem
