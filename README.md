@@ -8,7 +8,8 @@ on-chain before the test begins. Results are added later and judged only against
 **Live on the Gno.land Onyx testnet (chain `onyx-1`):**
 
 - Registry: https://onyx.testnets.gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1
-- First experiment on record: https://onyx.testnets.gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1:1
+- Experiment 1, a replay of a published trial: https://onyx.testnets.gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1:1
+- Experiment 2, a live pre-registered test: https://onyx.testnets.gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1:2
 - Rules package: https://onyx.testnets.gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1
 
 Built for the Gnome Tavern Hackathon.
@@ -47,6 +48,17 @@ target of -50% and records **Target met**.
 It is a replay, not a real pre-registration: the plan was written in 2026, long after the results were public, and
 the target and minimum sample are ours, not the trial's. The page itself shows this. It says the first report came
 4 minutes after the plan was locked.
+
+Experiment 2 is a real pre-registration. On 30 Nov 2026, before either post existed, the plan was locked at block
+1,520,311: a post on X that opens with the problem gets more link clicks per view than one that opens with the
+product, measured 72 hours after each post, with a target of +30% and at least 300 views per post. The two posts went
+out on 30 Nov and 1 Dec, and their links were added as notes before any result was read.
+
+At 72 hours the product-first post had 8 link clicks from 411 views and the problem-first post had 2 from 275. The
+second post fell short of the 300 views the plan promised, so Dokimi records **Inconclusive**. The numbers lean
+against the hypothesis (a change of -62.63%), and the plan does not allow that to be claimed as a result either. The
+test was not a randomised split: the posts went out a day apart to overlapping audiences, and the counts are
+self-reported from X analytics. Both limits are stated on the experiment's page.
 
 An earlier rehearsal copy lives at `.../dokimi/v0`. During that rehearsal two group sizes were recorded wrongly
 because number boxes in the form changed value when the page was scrolled. That is why `v1` uses plain text boxes
