@@ -200,6 +200,17 @@ is computed from the raw counts, not from rounded rates.
 - **It does not run a statistical significance test.** The verdict compares the measured change with the target
   and the sample size you promised. Choosing a sensible sample size is still your job.
 - **It handles two versions and one metric.** Tests with more arms or several metrics are out of scope for now.
+- **It does not fix the moment a test stops.** The plan locks the target and the minimum sample, but the owner
+  still chooses when to send the last report and close. Once the minimum is reached, an owner could keep the test
+  running and close at a moment when the numbers happen to look good. Every report is permanent and carries its
+  block, so the pattern is visible, but nothing prevents it. A stopping rule in the plan, such as a fixed end date,
+  would close this gap and is the next thing to add.
+- **It cannot prove the test started after the plan was locked.** The chain shows that the plan came before the
+  first report, and how long before. It cannot see when the test itself began, so someone could run a test, look at
+  the result and only then lock a plan. Each experiment page states the gap so readers can judge: 4 minutes for
+  experiment 1, which is a replay, and 4 days for experiment 2. For experiment 2 there is an outside check as well.
+  The two X posts linked in its notes were created at 09:08 UTC on 30 Nov and 10:08 UTC on 1 Dec, both after the
+  plan was locked at 08:38 UTC on 30 Nov. The creation time is encoded in each post's ID.
 
 ## Run the tests
 
