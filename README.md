@@ -13,7 +13,7 @@ on-chain before the test begins. Results are added later and judged only against
 - Rules package: https://onyx.testnets.gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1
 - Backed, an example realm that reads Dokimi verdicts: https://onyx.testnets.gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/backed/v1
 
-**Demo video (3 minutes):** https://youtu.be/8ri0jsTC9eM
+**Demo video (3 minutes):** https://youtu.be/gIVTKB0Bhzs
 
 Built for the Gnome Tavern Hackathon.
 
