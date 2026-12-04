@@ -11,6 +11,7 @@ on-chain before the test begins. Results are added later and judged only against
 - Experiment 1, a replay of a published trial: https://onyx.testnets.gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1:1
 - Experiment 2, a live pre-registered test: https://onyx.testnets.gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1:2
 - Rules package: https://onyx.testnets.gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1
+- Backed, an example realm that reads Dokimi verdicts: https://onyx.testnets.gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/backed/v1
 
 **Demo video (3 minutes):** https://youtu.be/8ri0jsTC9eM
 
@@ -215,6 +216,10 @@ if registry.OwnerOf(experiment) != cur.Previous().Address() {
 // A claim is backed only by a "met" verdict.
 backed := core.Outcome(registry.Status(experiment)) == core.Met
 ```
+
+It is live on Onyx with one claim for each experiment on the record. The claim about experiment 1 shows as
+**Backed**, because that verdict is "met". The claim about experiment 2 shows as **Not backed**, because that verdict
+is "inconclusive". Both standings are read from the registry when the page is drawn.
 
 It holds no coins. Other realms can call `IsBacked(id)` on it before acting on a claim.
 
