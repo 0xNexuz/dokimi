@@ -144,8 +144,9 @@ Things that should be refused, each with a plain message:
 |---|---|---|
 | `p/dokimi` | `gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1` | Pure package with the rules: plan checks, the fingerprint and the verdict maths. No state, no coins. |
 | `r/dokimi` | `gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1` | The registry realm: stores plans, reports, notes and verdicts, and renders the pages. |
+| `r/backed` | `gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/backed/v1` | An example realm built on Dokimi: a board of claims that are marked as backed only when their experiment met its target. |
 
-`web/` holds a one-page deployer that sends both packages to Onyx through the Adena wallet. `web/pack.py` rebuilds
+`web/` holds a one-page deployer that sends the packages to Onyx through the Adena wallet. `web/pack.py` rebuilds
 its bundle after any change to the Gno files.
 
 ### The registry realm
@@ -193,6 +194,30 @@ verdict := dokimi.Judge(plan,
 All rates and lifts are whole numbers in basis points (1% = 100), so every node computes the same verdict. The lift
 is computed from the raw counts, not from rounded rates.
 
+### An example built on Dokimi
+
+`r/backed` is a second realm that uses the first. It is a public board of claims. Each claim points at one Dokimi
+experiment, and the board marks it as **Backed** only when that experiment was closed with its locked target met.
+The board stores no verdicts. It asks the registry every time, so a claim can never look better than the record
+behind it.
+
+```go
+import (
+	core "gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1"
+	registry "gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1"
+)
+
+// Only the owner of an experiment can post a claim about it.
+if registry.OwnerOf(experiment) != cur.Previous().Address() {
+	panic("only the owner can post a claim about it")
+}
+
+// A claim is backed only by a "met" verdict.
+backed := core.Outcome(registry.Status(experiment)) == core.Met
+```
+
+It holds no coins. Other realms can call `IsBacked(id)` on it before acting on a claim.
+
 ## What Dokimi does not do
 
 - **It does not check that reported numbers are true.** The owner types them in. Dokimi proves the plan was fixed
@@ -221,10 +246,11 @@ standard packages the code imports, so it needs an internet connection.
 ```sh
 gno test ./p/dokimi
 gno test ./r/dokimi
-gno lint ./p/dokimi ./r/dokimi
+gno test ./r/backed
+gno lint ./p/dokimi ./r/dokimi ./r/backed
 ```
 
-There are 20 tests for the rules package and 26 for the realm. They cover the verdict maths at its limits, the
+There are 20 tests for the rules package, 26 for the registry and 7 for the example realm. They cover the verdict maths at its limits, the
 owner-only checks, the rule that totals cannot go down, a realm acting as owner, and escaping of user text on the
 rendered pages.
 

@@ -28,7 +28,7 @@
 <body>
 <main>
   <h1>Dokimi deployer</h1>
-  <p class="lead">Puts the two Dokimi packages on the Gno.land Onyx testnet with your Adena wallet. Do the steps in order. Nothing is sent until you approve it in Adena.</p>
+  <p class="lead">Puts the Dokimi packages on the Gno.land Onyx testnet with your Adena wallet. Do the steps in order. Nothing is sent until you approve it in Adena.</p>
 
   <section>
     <h2>1. Connect your wallet</h2>
@@ -56,6 +56,14 @@
     <p id="registryInfo">Loading package files.</p>
     <button id="deployRegistry" disabled>Deploy registry</button>
     <div class="state" id="registryState"></div>
+  </section>
+
+  <section>
+    <h2>5. Deploy the example realm</h2>
+    <p>Backed is a small second realm that reads verdicts from the registry. It shows another contract using Dokimi.</p>
+    <p id="exampleInfo">Loading package files.</p>
+    <button id="deployExample" disabled>Deploy example realm</button>
+    <div class="state" id="exampleState"></div>
   </section>
 
   <section>
@@ -110,12 +118,12 @@ async function loadPackages() {
   try {
     const res = await fetch("packages.json", { cache: "no-store" });
     packages = await res.json();
-    for (const key of ["rules", "registry"]) {
+    for (const key of ["rules", "registry", "example"]) {
       const pkg = packages[key];
       const bytes = pkg.files.reduce((n, f) => n + new TextEncoder().encode(f.body).length, 0);
       $(key + "Info").innerHTML = "Path: <code>" + pkg.path + "</code><br>" + pkg.files.length + " files, " + bytes.toLocaleString() + " bytes. The chain locks about " + (bytes / 10000).toFixed(1) + " test GNOT as a storage deposit.";
     }
-    log("Package files loaded", { rules: packages.rules.path, registry: packages.registry.path });
+    log("Package files loaded", { rules: packages.rules.path, registry: packages.registry.path, example: packages.example.path });
   } catch (err) {
     log("Could not load packages.json", String(err));
   }
@@ -139,18 +147,21 @@ $("connect").onclick = async () => {
   }
   address = acc.data.address;
   if (address !== OWNER) {
-    show("connectState", "bad", "Connected as " + address + ". These packages can only be deployed by " + OWNER + ". Switch account in Adena and reload.");
-    return;
+    // Anyone can use step 2 to add Onyx to their wallet. Only the author's account can deploy.
+    show("connectState", "warn", "Connected as " + address + ". You can use step 2 to add the Onyx testnet to Adena. The deploy steps only work for the author's account, " + OWNER + ".");
+  } else {
+    show("connectState", "ok", "Connected as " + address + ". Adena is on chain <b>" + (acc.data.chainId || "unknown") + "</b>.");
   }
-  show("connectState", "ok", "Connected as " + address + ". Adena is on chain <b>" + (acc.data.chainId || "unknown") + "</b>.");
   $("network").disabled = false;
   if (acc.data.chainId === CHAIN_ID) onOnyx();
 };
 
 function onOnyx() {
   show("networkState", "ok", "Adena is on Onyx.");
-  $("deployRules").disabled = !packages;
-  $("deployRegistry").disabled = !packages;
+  const canDeploy = packages && address === OWNER;
+  $("deployRules").disabled = !canDeploy;
+  $("deployRegistry").disabled = !canDeploy;
+  $("deployExample").disabled = !canDeploy;
 }
 
 $("network").onclick = async () => {
@@ -203,6 +214,7 @@ async function deploy(key, stateId) {
 
 $("deployRules").onclick = () => deploy("rules", "rulesState");
 $("deployRegistry").onclick = () => deploy("registry", "registryState");
+$("deployExample").onclick = () => deploy("example", "exampleState");
 
 loadPackages();
 </script>

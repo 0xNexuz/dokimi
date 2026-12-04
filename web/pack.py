@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bundle the two Gno packages into web/packages.json for the deploy page.
+"""Bundle the Gno packages into web/packages.json for the deploy page.
 
 Run from the repository root after changing any file under p/ or r/:
 
@@ -13,7 +13,11 @@ import pathlib
 import re
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PACKAGES = [("rules", ROOT / "p" / "dokimi"), ("registry", ROOT / "r" / "dokimi")]
+PACKAGES = [
+    ("rules", ROOT / "p" / "dokimi"),
+    ("registry", ROOT / "r" / "dokimi"),
+    ("example", ROOT / "r" / "backed"),
+]
 
 
 def bundle(folder: pathlib.Path) -> dict:
