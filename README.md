@@ -5,7 +5,15 @@
 Dokimi is a public record for experiments such as A/B tests, built on [Gno.land](https://gno.land). You lock a plan
 on-chain before the test begins. Results are added later and judged only against that plan.
 
-**Live on the Gno.land Onyx testnet (chain `onyx-1`):**
+**Live on Gno.land mainnet (chain `gnoland-1`):**
+
+- Registry: https://gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1
+- Rules package: https://gno.land/p/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1
+
+The mainnet registry was deployed on 12 Dec 2026 from the same account and the same code as the testnet one. The
+experiments described below were recorded on the Onyx testnet, and their links point there.
+
+**On the Gno.land Onyx testnet (chain `onyx-1`):**
 
 - Registry: https://onyx.testnets.gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1
 - Experiment 1, a replay of a published trial: https://onyx.testnets.gno.land/r/g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft/dokimi/v1:1
