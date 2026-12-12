@@ -119,7 +119,7 @@ gnokey query -remote "https://rpc.onyx.testnets.gno.land" -data 'gno.land/r/g1v9
 
 1. Install the [Adena wallet](https://www.adena.app) and create an account.
 2. Add the Onyx testnet to Adena as a custom network: chain ID `onyx-1`, RPC URL
-   `https://rpc.onyx.testnets.gno.land`. If you prefer, open https://dokimi-pi.vercel.app and press only the first
+   `https://rpc.onyx.testnets.gno.land`. If you prefer, open https://dokimi-pi.vercel.app/?net=onyx and press only the first
    two buttons, **Connect Adena** and **Switch to Onyx**, which add it for you. The other two buttons deploy the
    packages and are not needed.
 3. Get free test GNOT for Onyx from the [faucet](https://faucet.gno.land).

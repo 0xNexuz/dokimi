@@ -28,7 +28,7 @@
 <body>
 <main>
   <h1>Dokimi deployer</h1>
-  <p class="lead">Puts the Dokimi packages on the Gno.land Onyx testnet with your Adena wallet. Do the steps in order. Nothing is sent until you approve it in Adena.</p>
+  <p class="lead">Puts the Dokimi packages on <b id="netName">Gno.land mainnet</b> with your Adena wallet. Do the steps in order. Nothing is sent until you approve it in Adena. <span id="netSwitch"></span></p>
 
   <section>
     <h2>1. Connect your wallet</h2>
@@ -38,9 +38,9 @@
   </section>
 
   <section>
-    <h2>2. Switch Adena to Onyx</h2>
-    <p>Onyx is the hackathon testnet (chain ID <code>onyx-1</code>). If Adena does not know it yet, this adds it first.</p>
-    <button id="network" disabled>Switch to Onyx</button>
+    <h2>2. Switch Adena to <span class="net">mainnet</span></h2>
+    <p id="netInfo"></p>
+    <button id="network" disabled>Switch network</button>
     <div class="state" id="networkState"></div>
   </section>
 
@@ -81,13 +81,27 @@
 </main>
 
 <script>
-const CHAIN_ID = "onyx-1";
-const CHAIN_NAME = "Onyx";
-const RPC_URL = "https://rpc.onyx.testnets.gno.land:443";
-const GNOWEB = "https://onyx.testnets.gno.land";
+// Mainnet is the default. Add ?net=onyx to the address for the Onyx testnet.
+const NETWORKS = {
+  mainnet: { id: "gnoland-1", name: "Gno.land mainnet", short: "mainnet", rpc: "https://rpc.gno.land:443", web: "https://gno.land", coin: "GNOT",
+    info: "Mainnet is the real network (chain ID <code>gnoland-1</code>). Fees and storage deposits are paid in real GNOT." },
+  onyx: { id: "onyx-1", name: "the Gno.land Onyx testnet", short: "Onyx", rpc: "https://rpc.onyx.testnets.gno.land:443", web: "https://onyx.testnets.gno.land", coin: "test GNOT",
+    info: "Onyx is the hackathon testnet (chain ID <code>onyx-1</code>). If Adena does not know it yet, this adds it first." },
+};
+const NET_KEY = new URLSearchParams(location.search).get("net") === "onyx" ? "onyx" : "mainnet";
+const NET = NETWORKS[NET_KEY];
+const CHAIN_ID = NET.id;
+const CHAIN_NAME = NET_KEY === "onyx" ? "Onyx" : "Gno.land";
+const RPC_URL = NET.rpc;
+const GNOWEB = NET.web;
 const OWNER = "g1v9mz7rtgkvwkw90ey6496h5fk6pj6cgyawkvft";
 
 const $ = (id) => document.getElementById(id);
+$("netName").textContent = NET.name;
+$("netInfo").innerHTML = NET.info;
+$("network").textContent = "Switch to " + NET.short;
+for (const el of document.querySelectorAll(".net")) el.textContent = NET.short;
+$("netSwitch").innerHTML = NET_KEY === "onyx" ? 'This page is set to the testnet. <a href="?">Use mainnet instead.</a>' : '<a href="?net=onyx">Use the Onyx testnet instead.</a>';
 let packages = null;
 let address = "";
 
@@ -121,7 +135,7 @@ async function loadPackages() {
     for (const key of ["rules", "registry", "example"]) {
       const pkg = packages[key];
       const bytes = pkg.files.reduce((n, f) => n + new TextEncoder().encode(f.body).length, 0);
-      $(key + "Info").innerHTML = "Path: <code>" + pkg.path + "</code><br>" + pkg.files.length + " files, " + bytes.toLocaleString() + " bytes. The chain locks about " + (bytes / 10000).toFixed(1) + " test GNOT as a storage deposit.";
+      $(key + "Info").innerHTML = "Path: <code>" + pkg.path + "</code><br>" + pkg.files.length + " files, " + bytes.toLocaleString() + " bytes. The chain locks about " + (bytes / 10000).toFixed(1) + " " + NET.coin + " as a storage deposit.";
     }
     log("Package files loaded", { rules: packages.rules.path, registry: packages.registry.path, example: packages.example.path });
   } catch (err) {
@@ -147,8 +161,8 @@ $("connect").onclick = async () => {
   }
   address = acc.data.address;
   if (address !== OWNER) {
-    // Anyone can use step 2 to add Onyx to their wallet. Only the author's account can deploy.
-    show("connectState", "warn", "Connected as " + address + ". You can use step 2 to add the Onyx testnet to Adena. The deploy steps only work for the author's account, " + OWNER + ".");
+    // Anyone can use step 2 to switch their wallet. Only the author's account can deploy.
+    show("connectState", "warn", "Connected as " + address + ". You can use step 2 to switch Adena to " + NET.short + ". The deploy steps only work for the author's account, " + OWNER + ".");
   } else {
     show("connectState", "ok", "Connected as " + address + ". Adena is on chain <b>" + (acc.data.chainId || "unknown") + "</b>.");
   }
@@ -157,7 +171,7 @@ $("connect").onclick = async () => {
 };
 
 function onOnyx() {
-  show("networkState", "ok", "Adena is on Onyx.");
+  show("networkState", "ok", "Adena is on " + NET.short + ".");
   const canDeploy = packages && address === OWNER;
   $("deployRules").disabled = !canDeploy;
   $("deployRegistry").disabled = !canDeploy;
@@ -169,7 +183,7 @@ $("network").onclick = async () => {
   if (!succeeded(res) && res.type !== "REDUNDANT_CHANGE_REQUEST") {
     const added = await ask("AddNetwork", () => window.adena.AddNetwork({ chainId: CHAIN_ID, chainName: CHAIN_NAME, rpcUrl: RPC_URL }));
     if (!succeeded(added) && added.type !== "NETWORK_ALREADY_EXISTS") {
-      show("networkState", "bad", "Adena could not add Onyx: " + (added.message || added.type));
+      show("networkState", "bad", "Adena could not add " + NET.short + ": " + (added.message || added.type));
       return;
     }
     res = await ask("SwitchNetwork (after adding)", () => window.adena.SwitchNetwork(CHAIN_ID));
@@ -178,7 +192,7 @@ $("network").onclick = async () => {
   if (acc.data && acc.data.chainId === CHAIN_ID) {
     onOnyx();
   } else {
-    show("networkState", "bad", "Adena is still on " + ((acc.data && acc.data.chainId) || "another network") + ". Open Adena, pick Onyx by hand, then press this button again.");
+    show("networkState", "bad", "Adena is still on " + ((acc.data && acc.data.chainId) || "another network") + ". Open Adena, pick " + NET.short + " by hand, then press this button again.");
   }
 };
 
@@ -204,12 +218,43 @@ async function deploy(key, stateId) {
   if (succeeded(res)) {
     const page = GNOWEB + pkg.path.replace("gno.land", "");
     const hash = res.data && res.data.hash ? " Transaction: " + res.data.hash + "." : "";
-    show(stateId, "ok", "Sent." + hash + " Give it about ten seconds, then open <a target=\"_blank\" rel=\"noopener\" href=\"" + page + "\">" + page + "</a>.");
+    const link = "<a target=\"_blank\" rel=\"noopener\" href=\"" + page + "\">" + page + "</a>";
+    show(stateId, "warn", "Sent." + hash + " The chain holds a new package until its approver has checked it. Checking every 10 seconds.");
+    waitUntilLive(pkg.path, stateId, hash, link);
   } else if (res.type === "TRANSACTION_REJECTED") {
     show(stateId, "warn", "You rejected it in Adena. Nothing was sent.");
   } else {
     show(stateId, "bad", "It did not go through: " + (res.message || res.type) + ". Copy the log below and send it.");
   }
+}
+
+// A new package is stored first and switched on by the chain's package approver.
+// Until then it cannot be read, called or imported.
+async function isLive(path) {
+  const url = RPC_URL.replace(":443", "") + "/abci_query?path=%22vm/qfile%22&data=%22" + encodeURIComponent(btoa(path)) + "%22";
+  const res = await fetch(url, { cache: "no-store" });
+  const body = await res.json();
+  const base = body && body.result && body.result.response && body.result.response.ResponseBase;
+  return Boolean(base && !base.Error && base.Data);
+}
+
+async function waitUntilLive(path, stateId, hash, link) {
+  for (let i = 0; i < 60; i++) {
+    await new Promise((done) => setTimeout(done, 10000));
+    let live = false;
+    try { live = await isLive(path); } catch (err) {
+      log("Could not ask the chain about " + path, String(err && err.message || err));
+      show(stateId, "warn", "Sent." + hash + " This page could not check the chain. Open " + link + " and go on to the next step once the page loads.");
+      return;
+    }
+    if (live) {
+      log(path + " is live");
+      show(stateId, "ok", "Live." + hash + " Open " + link + ". You can do the next step.");
+      return;
+    }
+  }
+  log(path + " is still held after 10 minutes");
+  show(stateId, "bad", "Sent, but still held after 10 minutes." + hash + " Do not deploy again. Copy the log below and send it.");
 }
 
 $("deployRules").onclick = () => deploy("rules", "rulesState");
